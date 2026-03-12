@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Syntro BioControl Pro V24 - FINAL</title>
+    <!-- LIBRERÍAS (asegúrate de tener internet para que carguen) -->
+    <script src="https://code.highcharts.com/highcharts.js"></script>
+    <script src="https://code.highcharts.com/highcharts-3d.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #2D5A27; --secondary: #1b3617; --light: #b9e4c9; --white: #ffffff; --danger: #dc3545; --warning: #ffc107; --accent: #1565c0; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--light); display: flex; margin: 0; height: 100vh; overflow: hidden; }
+        .sidebar { width: 320px; background: var(--secondary); color: white; padding: 20px; overflow-y: auto; flex-shrink: 0; border-right: 2px solid var(--warning); display: flex; flex-direction: column; }
+        .logo-container { text-align: center; margin-bottom: 20px; }
+        .logo-container img { width: 180px; filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.5)); }
+        .m-card { background: rgba(255,255,255,0.08); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1); }
+        h4 { color: var(--light); margin: 0 0 10px 0; border-bottom: 1px solid var(--primary); padding-bottom: 5px; }
+        .main { flex: 1; padding: 20px; overflow-y: auto; background: #f4f7f6; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin-bottom: 15px; background: #dfe6e9; padding: 15px; border-radius: 8px; border-bottom: 2px solid var(--primary); }
+        .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat-box { padding: 15px; border-radius: 10px; text-align: center; color: white; }
+        .stat-val { font-size: 1.8em; font-weight: bold; display: block; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+        label { display: block; font-weight: bold; color: var(--primary); font-size: 0.8em; margin-bottom: 2px; }
+        input, select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        .btn { padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.3s; margin-top:5px; }
+        .btn-save { background: var(--primary); color: white; margin-top: 15px; border-bottom: 3px solid #142d11; }
+        .btn-del { background: var(--danger); color: white; width: auto; padding: 2px 8px; border:none; border-radius:4px; }
+        .table-container { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85em; }
+        .data-table th { background: var(--primary); color: white; padding: 10px; position: sticky; top: 0; }
+        .data-table td { padding: 8px; border-bottom: 1px solid #eee; text-align: center; }
+        .charts-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .chart-box { height: 280px; min-height: 280px; }
+        .anomalia-item { background: #d63031; color: white; padding: 8px; border-radius: 6px; margin-bottom: 5px; font-size: 0.75em; }
+        .hidden { display: none !important; }
+        @media (max-width: 768px) {
+            body { flex-direction: column; overflow-y: auto; height: auto; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 2px solid var(--warning); }
+            .stat-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="sidebar">
+    <div class="logo-container">
+        <img src="https://i.postimg.cc/8Ck10bfv/syntro.png" alt="Syntro Logo">
+    </div>
+    <div class="m-card" style="background:rgba(220, 53, 69, 0.4); border: 2px solid var(--danger);">
+        <h4>⚠️ Anomalías</h4>
+        <div id="listAnomalias" style="max-height:80px; overflow-y:auto; margin-bottom:10px; font-weight: bold;">Limpio.</div>
+        <div style="display:flex; gap:5px;">
+            <button type="button" onclick="exportarAnomalias()" class="btn" style="background:var(--accent); color:white; font-size:0.7em;">📥 EXPORTAR</button>
+            <button type="button" onclick="limpiarAnomalias()" class="btn" style="background:#2d3436; color:white; font-size:0.7em;">🗑️ LIMPIAR</button>
+        </div>
+    </div>
+    <div class="m-card">
+        <h4>☁️ Sincronización</h4>
+        <input type="text" id="urlCloud" placeholder="Link CSV Google Sheets">
+        <button onclick="syncCloud && syncCloud()" class="btn" style="background:var(--warning); margin-bottom:10px;">🔄 SINCRONIZAR NUBE</button>
+        <button onclick="exportarExcel && exportarExcel()" class="btn" style="background:var(--accent); color:white; font-size:0.8em; margin-bottom:5px;">📤 EXPORTAR EXCEL</button>
+        <button onclick="importarExcel && importarExcel()" class="btn" style="background:var(--primary); color:white; font-size:0.8em;">📥 IMPORTAR EXCEL</button>
+    </div>
+    <div class="m-card">
+        <h4>🧬 Gestación</h4>
+        <input type="text" id="inEsp" placeholder="Especie">
+        <input type="number" id="inGest" placeholder="Días">
+        <button onclick="addEspecie()" class="btn" style="background:var(--light); color:var(--secondary);">+ CONFIGURAR</button>
+        <div id="listEspecies" style="margin-top:10px; font-size: 0.8em;"></div>
+    </div>
+    <div class="m-card">
+        <h4>🚜 Fincas</h4>
+        <input type="text" id="inFinca" placeholder="Nombre Finca">
+        <button onclick="addFinca()" class="btn" style="background:var(--light); color:var(--secondary);">+ AÑADIR</button>
+        <div id="listFincas" style="margin-top:10px; font-size: 0.8em;"></div>
+    </div>
+    <button onclick="borradoMaestro()" class="btn" style="background:var(--danger); color:white; border: 2px solid white; margin-top: auto; margin-bottom: 20px;">🔥 BORRAR TODA LA BD</button>
+</div>
+<div class="main">
+    <div class="filter-bar">
+        <div><label>Finca</label><select id="fFinca" onchange="updateUI()"></select></div>
+        <div><label>Año</label><select id="fAnio" onchange="updateUI()"></select></div>
+        <div>
+            <label>Mes</label>
+            <select id="fMes" onchange="updateUI()">
+                <option value="Todos">Todos</option>
+                <option value="0">Ene</option><option value="1">Feb</option><option value="2">Mar</option>
+                <option value="3">Abr</option><option value="4">May</option><option value="5">Jun</option>
+                <option value="6">Jul</option><option value="7">Ago</option><option value="8">Sep</option>
+                <option value="9">Oct</option><option value="10">Nov</option><option value="11">Dic</option>
+            </select>
+        </div>
+        <div><label>Especie</label><select id="fEspecie" onchange="updateUI()"></select></div>
+        <div><label>ID Madre</label><input type="text" id="fMadre" placeholder="ID..." oninput="updateUI()"></div>
+        <div style="display:flex; align-items:flex-end;"><button onclick="resetFiltros()" class="btn" style="background:#636e72; color:white; margin:0;">LIMPIAR</button></div>
+    </div>
+    <div class="card">
+        <h3 style="margin:0 0 15px 0; color:var(--primary);">📝 Registro de Parto</h3>
+        <div class="grid">
+            <div><label>Fecha</label><input type="date" id="regFecha"></div>
+            <div><label>Finca</label><select id="selFinca"></select></div>
+            <div><label>Especie</label><select id="selEspecie"></select></div>
+            <div><label>ID Madre</label><input type="text" id="idMadre"></div>
+            <div>
+                <label>Evento</label>
+                <select id="regEvento" onchange="toggleCrias()">
+                    <option value="Normal">Normal</option><option value="Gemelar">Gemelar</option>
+                    <option value="Distócico">Distócico</option><option value="Mortinato">Mortinato</option>
+                    <option value="Aborto">Aborto</option>
+                </select>
+            </div>
+        </div>
+        <div id="criasCont" style="margin-top:15px;" class="grid">
+            <div style="background:#f1f8e9; padding:10px; border-radius:8px;">
+                <label>ID Cría A</label><input type="text" id="idC1">
+                <label>Sexo</label>
+                <select id="sxC1">
+                    <option>HEMBRA</option>
+                    <option>MACHO</option>
+                </select>
+                <label>Peso A (kg)</label><input type="number" id="pC1" value="30">
+            </div>
+            <div id="criaB" class="hidden" style="background:#fffde7; padding:10px; border-radius:8px;">
+                <label>ID Cría B</label><input type="text" id="idC2">
+                <label>Sexo</label>
+                <select id="sxC2">
+                    <option>HEMBRA</option>
+                    <option>MACHO</option>
+                </select>
+                <label>Peso B (kg)</label><input type="number" id="pC2" value="28">
+            </div>
+        </div>
+        <button onclick="guardar()" class="btn btn-save">💾 GUARDAR REGISTRO</button>
+    </div>
+    <div class="stat-grid">
+        <div class="stat-box" style="background:var(--primary);"><span class="stat-val" id="avgIPP">0</span>IPP Prom.</div>
+        <div class="stat-box" style="background:var(--secondary);"><span class="stat-val" id="avgIPC">0</span>Abiertos</div>
+        <div class="stat-box" style="background:#2E7D32;"><span class="stat-val" id="totalCrias">0</span>Crías</div>
+        <div class="stat-box" style="background:var(--accent);"><span class="stat-val" id="pesoAvg">0.0</span>Kg Prom.</div>
+    </div>
+    <div class="charts-container">
+        <div class="card chart-box" id="chartSexo"></div>
+        <div class="card chart-box" id="chartEventos"></div>
+        <div class="card chart-box" id="chartMensual"></div>
+    </div>
+    <div class="card">
+        <h3 style="margin:0; color:var(--primary);">📖 Libro de Partos</h3>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th><th>Finca</th><th>ID Madre</th><th>Pº</th><th>Evento</th><th>Cría(s)</th><th>Peso</th><th>IPP</th><th>IPC</th><th>X</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+    // Base de datos
+    let db = JSON.parse(localStorage.getItem('syntro_v24')) || {
+        fincas: ["Santa Marta"],
+        especies: [{ n: "Bovino", d: 285 }],
+        registros: [],
+        anomalias: []
+    };
+    function toggleCrias() {
+        const ev = document.getElementById('regEvento').value;
+        document.getElementById('criasCont').classList.toggle('hidden', ev === 'Aborto' || ev === 'Mortinato');
+        document.getElementById('criaB').classList.toggle('hidden', ev !== 'Gemelar');
+    }
+    function guardar() {
+        const r = {
+            fecha: document.getElementById('regFecha').value,
+            finca: document.getElementById('selFinca').value,
+            especie: document.getElementById('selEspecie').value,
+            madre: document.getElementById('idMadre').value.toUpperCase().trim(),
+            evento: document.getElementById('regEvento').value,
+            idC1: document.getElementById('idC1').value.trim(),
+            sxA: document.getElementById('sxC1').value,
+            pesoA: parseFloat(document.getElementById('pC1').value) || 0,
+            idC2: document.getElementById('idC2').value.trim(),
+            sxB: document.getElementById('sxC2').value,
+            pesoB: parseFloat(document.getElementById('pC2').value) || 0
+        };
+        if (!r.fecha || !r.madre) {
+            alert("Fecha e ID Madre obligatorios");
+            return;
+        }
+        const duplicado = db.registros.find(reg => reg.madre === r.madre && reg.fecha === r.fecha);
+        if (duplicado) {
+            const anomaliaMsg = `<div class="anomalia-item">🚫 DUPLICADO: Madre ${r.madre} con registro previo el ${r.fecha}. Registro apartado.</div>`;
+            db.anomalias.push(anomaliaMsg);
+            alert("⚠️ Registro enviado a Anomalías por duplicidad en la misma fecha.");
+        } else {
+            db.registros.push(r);
+            alert("✅ Registro guardado con éxito.");
+        }
+        recalcular();
+        document.getElementById('idMadre').value = "";
+        document.getElementById('idC1').value = "";
+        document.getElementById('idC2').value = "";
+    }
+    function recalcular() {
+        db.registros.sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+        let h = {};
+        db.registros = db.registros.filter(r => {
+            const esp = db.especies.find(e => e.n === r.especie) || { d: 285 };
+            if (!h[r.madre]) h[r.madre] = { n: 0, last: null };
+            let esValido = true;
+            const exitoso = (r.evento !== 'Aborto' && r.evento !== 'Mortinato');
+            if (h[r.madre].last && h[r.madre].last !== r.fecha) {
+                const diff = Math.floor((new Date(r.fecha) - new Date(h[r.madre].last)) / 86400000);
+                if (exitoso && diff < esp.d) {
+                    db.anomalias.push(`<div class="anomalia-item">⚠️ ${r.madre}: IPP ${diff}d corto</div>`);
+                    esValido = false;
+                } else if (exitoso) {
+                    r.ipp = diff;
+                    r.ipc = diff - esp.d;
+                }
+            } else {
+                r.ipp = 0;
+                r.ipc = 0;
+            }
+            if (esValido) {
+                if (exitoso && h[r.madre].last !== r.fecha) {
+                    h[r.madre].n++;
+                    h[r.madre].last = r.fecha;
+                }
+                r.nroParto = exitoso ? h[r.madre].n : "-";
+                return true;
+            }
+            return false;
+        });
+        localStorage.setItem('syntro_v24', JSON.stringify(db));
+        updateUI();
+    }
+    function updateUI() {
+        const anios = [...new Set(db.registros.map(r => new Date(r.fecha).getFullYear()))].sort();
+        const fFinca = document.getElementById('fFinca');
+        const fEspecie = document.getElementById('fEspecie');
+        const fAnio = document.getElementById('fAnio');
+        const selFinca = document.getElementById('selFinca');
+        const selEspecie = document.getElementById('selEspecie');
+        if (!fFinca || !fEspecie || !fAnio || !selFinca || !selEspecie) return;
+        fFinca.innerHTML = '<option value="Todas">Todas</option>' + db.fincas.map(f => `<option value="${f}">${f}</option>`).join('');
+        fEspecie.innerHTML = '<option value="Todas">Todas</option>' + db.especies.map(e => `<option value="${e.n}">${e.n}</option>`).join('');
+        fAnio.innerHTML = '<option value="Todos">Todos</option>' + anios.map(a => `<option value="${a}">${a}</option>`).join('');
+        selFinca.innerHTML = db.fincas.map(f => `<option value="${f}">${f}</option>`).join('');
+        selEspecie.innerHTML = db.especies.map(e => `<option value="${e.n}">${e.n}</option>`).join('');
+        document.getElementById('listFincas').innerHTML =
+            db.fincas.map((f,i) => `<div>• ${f} <button onclick="delFinca(${i})" class="btn-del">x</button></div>`).join('');
+        document.getElementById('listEspecies').innerHTML =
+            db.especies.map((e,i) => `<div>• ${e.n} (${e.d}d) <button onclick="delEsp(${i})" class="btn-del">x</button></div>`).join('');
+        const data = getFilteredData();
+        const body = document.getElementById('tablaBody');
+        body.innerHTML = "";
+        let tCrias = 0, pSum = 0, tIPC = 0, nIPC = 0, ipps = [];
+        let sSx = { HEMBRA: 0, MACHO: 0 };
+        let sEv = { Normal: 0, Gemelar: 0, Distócico: 0, Mortinato: 0, Aborto: 0 };
+        let sMes = Array(12).fill(0);
+        data.slice().reverse().forEach(r => {
+            const fObj = new Date(r.fecha);
+            sEv[r.evento] = (sEv[r.evento] || 0) + 1;
+            sMes[fObj.getMonth()]++;
+            if (r.evento !== 'Aborto' && r.evento !== 'Mortinato') {
+                const gem = (r.evento === 'Gemelar');
+                tCrias += gem ? 2 : 1;
+                pSum += (parseFloat(r.pesoA) || 0) + (gem ? (parseFloat(r.pesoB) || 0) : 0);
+                if (r.ipp > 0) {
+                    ipps.push(r.ipp);
+                    tIPC += r.ipc;
+                    nIPC++;
+                }
+                sSx[r.sxA.toUpperCase()]++;
+                if (gem) sSx[r.sxB.toUpperCase()]++;
+            }
+            body.innerHTML += `<tr>
+                <td>${r.fecha}</td>
+                <td>${r.finca}</td>
+                <td><b>${r.madre}</b></td>
+                <td>${r.nroParto}</td>
+                <td>${r.evento}</td>
+                <td>${r.evento==='Gemelar' ? (r.idC1+'+'+r.idC2) : r.idC1}</td>
+                <td>${r.pesoA}</td>
+                <td>${r.ipp || '-'}</td>
+                <td>${r.ipc || 0}</td>
+                <td><button onclick="delReg('${r.fecha}','${r.madre}')" class="btn-del">x</button></td>
+            </tr>`;
+        });
+        document.getElementById('totalCrias').innerText = tCrias;
+        document.getElementById('avgIPC').innerText = nIPC > 0 ? Math.round(tIPC/nIPC) : 0;
+        document.getElementById('avgIPP').innerText = ipps.length > 0 ? Math.round(ipps.reduce((a,b)=>a+b)/ipps.length) : 0;
+        document.getElementById('pesoAvg').innerText = tCrias > 0 ? (pSum/tCrias).toFixed(1) : 0;
+        document.getElementById('listAnomalias').innerHTML = db.anomalias.join('') || "Limpio.";
+        renderCharts(sSx, sEv, sMes);
+    }
+    function renderCharts(sx, ev, mes) {
+        if (typeof Highcharts === 'undefined') {
+            console.error('Highcharts no está cargado. Revisa la conexión a internet o la URL del script.');
+            return;
+        }
+        Highcharts.chart('chartSexo', {
+            chart: {
+                type: 'pie',
+                backgroundColor: 'transparent',
+                options3d: { enabled: true, alpha: 45, beta: 0 }
+            },
+            title: { text: 'Distribución por Sexo' },
+            credits: { enabled: false },
+            plotOptions: {
+                pie: {
+                    depth: 45,
+                    allowPointSelect: true,
+                    cursor: 'pointer',
+                    dataLabels: { enabled: true, format: '<b>{point.name}</b>: {point.y}' }
+                }
+            },
+            series: [{
+                name: 'Cant',
+                data: [
+                    { name: 'MACHO', y: sx.MACHO || 0, color: '#3498db' },
+                    { name: 'HEMBRA', y: sx.HEMBRA || 0, color: '#f06292' }
+                ]
+            }]
+        });
+        Highcharts.chart('chartEventos', {
+            chart: { type: 'column' },
+            title: { text: 'Eventos de Parto' },
+            credits: { enabled: false },
+            xAxis: { categories: Object.keys(ev) },
+            yAxis: { title: { text: 'Cantidad' } },
+            series: [{ name: 'Cant', data: Object.values(ev), color: '#2D5A27' }]
+        });
+        Highcharts.chart('chartMensual', {
+            chart: { type: 'area' },
+            title: { text: 'Estacionalidad Mensual' },
+            credits: { enabled: false },
+            xAxis: { categories: ['E','F','M','A','M','J','J','A','S','O','N','D'] },
+            yAxis: { title: { text: 'Partos' } },
+            series: [{ name: 'Partos', data: mes, color: '#1565c0' }]
+        });
+    }
+    function getFilteredData() {
+        const ff = document.getElementById('fFinca').value;
+        const fa = document.getElementById('fAnio').value;
+        const fm = document.getElementById('fMes').value;
+        const fMa = document.getElementById('fMadre').value.toUpperCase();
+        return db.registros.filter(r => {
+            const f = new Date(r.fecha);
+            return (
+                (ff === "Todas" || r.finca === ff) &&
+                (fa === "Todos" || f.getFullYear().toString() === fa) &&
+                (fm === "Todos" || f.getMonth().toString() === fm) &&
+                (fMa === "" || r.madre.includes(fMa))
+            );
+        });
+    }
+    function addFinca() {
+        const v = document.getElementById('inFinca').value.trim();
+        if (v) {
+            db.fincas.push(v);
+            document.getElementById('inFinca').value = "";
+            updateUI();
+        }
+    }
+    function addEspecie() {
+        const n = document.getElementById('inEsp').value.trim();
+        const d = parseInt(document.getElementById('inGest').value, 10);
+        if (n && d) {
+            db.especies.push({ n, d });
+            document.getElementById('inEsp').value = "";
+            document.getElementById('inGest').value = "";
+            updateUI();
+        }
+    }
+    function delEsp(i) { db.especies.splice(i,1); updateUI(); }
+    function delFinca(i) { db.fincas.splice(i,1); updateUI(); }
+    function delReg(f, m) {
+        if (confirm('¿Eliminar?')) {
+            db.registros = db.registros.filter(r => !(r.fecha === f && r.madre === m));
+            recalcular();
+        }
+    }
+    function resetFiltros() {
+        document.getElementById('fMadre').value = "";
+        document.getElementById('fMes').value = "Todos";
+        document.getElementById('fAnio').value = "Todos";
+        document.getElementById('fFinca').value = "Todas";
+        document.getElementById('fEspecie').value = "Todas";
+        updateUI();
+    }
+    function borradoMaestro() {
+        if (confirm("¿Borrar todo?")) {
+            if (prompt("Código (9911):") === "9911") {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+    }
+    function exportarAnomalias() {
+        const blob = new Blob([db.anomalias.join('\n')], {type:'text/plain'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = "Anomalias.txt";
+        a.click();
+    }
+    function limpiarAnomalias() { db.anomalias = []; updateUI(); }
+    // INICIO
+    window.addEventListener('load', () => {
+        const regFecha = document.getElementById('regFecha');
+        if (regFecha && 'valueAsDate' in regFecha) {
+            regFecha.valueAsDate = new Date();
+        }
+        recalcular();
+    });
+</script>
+</body>
+</html>
